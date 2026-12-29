@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function ok() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function mail() {
+      return request.auth.token.email;
+    }
+    function membre(l) {
+      return ok() && mail() in get(/databases/$(db)/documents/lists/$(l)).data.who;
+    }
+
+    // Tes tâches : toi seul
+    match /users/{uid}/tasks/{id} {
+      allow read, write: if ok() && request.auth.uid == uid;
+    }
+
+    // Les listes : seulement les personnes invitées
+    match /lists/{l} {
+      allow read: if ok() && mail() in resource.data.who;
+      allow create: if ok()
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.who is list
+        && request.resource.data.who.size() <= 20
+        && mail() in request.resource.data.who;
+      allow update: if ok()
+        && mail() in resource.data.who
+        && request.resource.data.owner == resource.data.owner
+        && request.resource.data.who is list
+        && request.resource.data.who.size() <= 20
+        && ((resource.data.owner == request.auth.uid && mail() in request.resource.data.who)
+          || request.resource.data.who == resource.data.who
+          || request.resource.data.who == resource.data.who.removeAll([mail()]));
+      allow delete: if ok() && resource.data.owner == request.auth.uid;
+
+      match /items/{i} {
+        allow read, write: if membre(l);
+      }
+    }
+  }
+}

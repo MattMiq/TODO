@@ -96,7 +96,7 @@ details{margin-top:26px}summary{min-height:44px;display:flex;align-items:center;
   <div id="list"></div>
   <details id="dn" hidden><summary id="dns"></summary><div id="dnl"></div><button class="lnk" data-a="purge">Effacer l'historique</button></details>
   <div class="foot" id="tf"><button class="lnk" data-a="copyT">Copier la liste</button></div>
-  <div class="foot" style="border-top:1px solid var(--line);margin-top:22px;padding-top:8px"><button class="lnk" data-a="backup">Sauvegarder</button><button class="lnk" data-a="restore">Restaurer</button><input id="bf" type="file" accept=".json,application/json" hidden><p class="hint" style="flex-basis:100%;padding:0">Tout est gardé sur cet appareil seulement. Une sauvegarde de temps en temps te protège si tu changes de téléphone.</p></div>
+  <div class="foot" style="border-top:1px solid var(--line);margin-top:22px;padding-top:8px"><button class="lnk" data-a="acct" id="ab" hidden>Compte et synchronisation</button><button class="lnk" data-a="backup">Sauvegarder</button><button class="lnk" data-a="restore">Restaurer</button><input id="bf" type="file" accept=".json,application/json" hidden><p class="hint" id="sh1" style="flex-basis:100%;padding:0">Tout est gardé sur cet appareil seulement. Une sauvegarde de temps en temps te protège si tu changes de téléphone.</p></div>
  </section>
 
  <style>
@@ -120,7 +120,7 @@ details{margin-top:26px}summary{min-height:44px;display:flex;align-items:center;
    <form class="add" id="fi"><input id="iq" aria-label="Ajouter à la liste" placeholder="Ajouter à la liste" autocomplete="off" enterkeyhint="done"><button class="go">Ajouter</button></form>
    <div class="chips" id="ip" hidden></div>
    <div id="shop"></div>
-   <div class="foot"><button class="lnk" data-a="clearS" id="cs">Supprimer les cochés</button><button class="lnk" data-a="uncheck" id="cu">Tout décocher</button><button class="lnk" data-a="copyS">Copier</button><button class="lnk" data-a="dupL">Dupliquer la liste</button></div>
+   <div class="foot"><button class="lnk" data-a="clearS" id="cs">Supprimer les cochés</button><button class="lnk" data-a="uncheck" id="cu">Tout décocher</button><button class="lnk" data-a="copyS">Copier</button><button class="lnk" data-a="share" id="sb" hidden>Partager</button><button class="lnk" data-a="dupL">Dupliquer la liste</button></div>
   </div>
  </section>
 
@@ -162,11 +162,22 @@ dialog::backdrop{background:#1d1310a6}#fe{padding:20px 16px 0;display:grid;gap:1
   <label>Notes<textarea id="e-n" rows="2"></textarea></label>
   <label class="tick"><input id="e-p" type="checkbox"><span>Important</span></label>
  </div>
- <div class="end"><button type="button" data-a="del" style="color:var(--bad)">Supprimer</button><button type="button" data-a="close">Annuler</button><button class="go">Enregistrer</button></div>
+ <div class="end"><button type="button" data-a="del" id="dl" style="color:var(--bad)">Supprimer</button><button type="button" data-a="close">Annuler</button><button class="go">Enregistrer</button></div>
 </form></dialog>
+<style>
+.dg2{padding:20px 16px max(16px,env(safe-area-inset-bottom,0px));display:grid;gap:14px}.dg2 h2{font-size:24px}.dg2 label{display:grid;gap:4px;font-weight:600;font-size:15px}.dg2 input{font-weight:400;font-size:16px}.dg2 .btns{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center}.dg2 .go{min-height:48px}
+.msg{padding:10px 14px;border-radius:12px;background:var(--fill);font-size:15px}.who{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);min-height:48px;overflow-wrap:anywhere}.who button{color:var(--bad);flex:none}
+</style>
+<dialog id="ac" aria-labelledby="ah"><form id="af" class="dg2" novalidate><h2 id="ah">Compte</h2><p id="at"></p>
+ <label id="a1">E-mail<input id="a-e" type="email" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+ <label id="a2">Mot de passe<input id="a-p" type="password" autocomplete="current-password"></label>
+ <p id="am" class="msg" role="status" hidden></p><button class="go" id="ag"></button><div class="btns" id="ax"></div></form></dialog>
+<dialog id="sh" aria-labelledby="st"><div class="dg2"><h2 id="st">Partager</h2><div id="sw2"></div>
+ <form id="sf2" class="add" style="padding:0"><input id="s-e" type="email" aria-label="E-mail de la personne à inviter" placeholder="E-mail de la personne" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="go">Inviter</button></form>
+ <p class="hint" id="s-h"></p><div class="btns"><button class="lnk" data-a="closeS">Fermer</button></div></div></dialog>
 
 <script>
-/* Stockage local : tout reste sur l'appareil. */
+/* Stockage local. Avec un compte, cloud.js prend le relais. */
 {
 const KEY='todo-v1',NAMES=['tasks','lists','items'],subs={};
 const empty=()=>Object.fromEntries(NAMES.map(k=>[k,{}])),load=()=>{const t=localStorage.getItem(KEY);return t?{...empty(),...JSON.parse(t)}:empty()};
@@ -176,7 +187,9 @@ const db={doc(p){const[k,id]=p.split('/');return{set:async v=>write(k,c=>{c[id]=
  collection:k=>({onSnapshot(f){(subs[k]??=[]).push(f);f(snap(k,load()))}}),
  replace(d){localStorage.setItem(KEY,JSON.stringify({...empty(),...d}));NAMES.forEach(tell)}};
 addEventListener('storage',e=>{if(e.key===KEY)NAMES.forEach(tell)});
-window.claude={use:async()=>{try{localStorage.setItem(KEY+'-test','1');localStorage.removeItem(KEY+'-test');load();return db}catch{return null}}};
+window.claude={use:async()=>{
+ if(localStorage.getItem('todo-compte'))try{const C=await import('./cloud.js'),u=await C.me();if(u?.emailVerified)return C.open(u,m=>dispatchEvent(new CustomEvent('todo-note',{detail:m})));localStorage.removeItem('todo-compte');window.todoOut=true}catch(e){console.error(e);window.todoNote="Ton compte n'a pas pu s'ouvrir. Vérifie ta connexion, puis rouvre l'app.";return null}
+ try{localStorage.setItem(KEY+'-test','1');localStorage.removeItem(KEY+'-test');load();return db}catch{return null}}};
 navigator.storage?.persist?.().catch(()=>{});
 }
 </script>
@@ -241,10 +254,13 @@ function push(k,id,v){const key=k+'/'+id,go=()=>v?db.doc(key).set(v):db.doc(key)
  .catch(()=>{if(pend[key]===1){if(L[k][id])D[k][id]=L[k][id];else delete D[k][id];draw()}net("La dernière modification n'a pas pu être enregistrée. Il n'y a peut-être plus de place sur l'appareil.")}).then(()=>{pend[key]--})}
 function save(k,id,v){if(v)D[k][id]=v;else delete D[k][id];draw();if(db)push(k,id,v);else if(!dead)wait.push([k,id,v])}
 function upd(k,id,x){const o=D[k][id];if(!o)return()=>{};save(k,id,{...o,...x});return()=>save(k,id,o)}
+addEventListener('todo-note',e=>net(e.detail));
 async function link(){
  let slow=setTimeout(()=>net("La liste met du temps à charger. Elle s'affichera dès que la connexion répond."),10000);
  try{db=await window.claude?.use('db')||null}catch{db=null}
- if(!db){clearTimeout(slow);dead=true;KS.forEach(k=>got[k]=1);net("Ce navigateur bloque l'enregistrement : ce que tu ajoutes ici ne sera pas gardé. Quitte la navigation privée et rouvre l'app.");return draw()}
+ if(!db){clearTimeout(slow);dead=true;KS.forEach(k=>got[k]=1);net(window.todoNote||"Ce navigateur bloque l'enregistrement : ce que tu ajoutes ici ne sera pas gardé. Quitte la navigation privée et rouvre l'app.");return draw()}
+ if(window.todoOut)net('Tu as été déconnecté de ton compte. Reconnecte-toi en bas de cette page pour retrouver tes tâches.');
+ if(db.cloud)$('sh1').textContent='Synchronisé avec ton compte '+db.mail+'. Hors ligne, tes modifications partent dès que le réseau revient.';const hi=sessionStorage.getItem('todo-hello');if(hi){sessionStorage.removeItem('todo-hello');toast(hi)}
  const w=wait;wait=[];w.forEach(a=>push(...a));
  KS.forEach(k=>db.collection(k).onSnapshot(s=>{
   const n={};s.docs.forEach(d=>n[d.id]=d.data());L[k]=n;const m={...n};
@@ -316,9 +332,9 @@ function drawLists(){
  const ls=lists();if(S.li&&got.lists&&!D.lists[S.li])S.li='';const l=D.lists[S.li];$('lo').hidden=!!S.li;$('ld').hidden=!S.li;
  $('sug').hidden=!got.lists||ls.length>0;patch($('sugs'),['Courses','Valise','Films à voir','Idées cadeaux','Travaux maison','Envies'].map(t=>[t,`<button data-a="mk" data-id="${t}">${t}</button>`]));
  patch($('lists'),!got.lists&&!ls.length?[['e','<p class="empty">Chargement…</p>']]:ls.map(x=>{const a=inL(x.id),n=a.filter(i=>i.x).length,o=a.filter(i=>!i.x);
-  return[x.id,`<button class="card" style="--k:${lk(x)}" data-a="open" data-id="${E(x.id)}"><b>${E(x.t)}</b><span>${a.length?o.length?n+' sur '+a.length:'Tout est coché':'Vide'}</span>${o.slice(0,3).map(i=>`<i>${E(i.t)}</i>`).join('')}<div class="bar"><s style="width:${a.length?n/a.length*100:0}%"></s></div></button>`]}));
+  return[x.id,`<button class="card" style="--k:${lk(x)}" data-a="open" data-id="${E(x.id)}"><b>${E(x.t)}</b><span>${a.length?o.length?n+' sur '+a.length:'Tout est coché':'Vide'}${x.who?.length>1?', partagée':''}</span>${o.slice(0,3).map(i=>`<i>${E(i.t)}</i>`).join('')}<div class="bar"><s style="width:${a.length?n/a.length*100:0}%"></s></div></button>`]}));
  if(!l)return;
- const a=inL(S.li),n=a.filter(i=>i.x).length,rows=[];$('lh').style.setProperty('--k',lk(l));$('ln').textContent=l.t;$('lc').textContent=a.length?n===a.length?'Tout est coché':n+' sur '+a.length:'Liste vide';$('lb').style.width=(a.length?n/a.length*100:0)+'%';
+ const a=inL(S.li),n=a.filter(i=>i.x).length,rows=[];$('lh').style.setProperty('--k',lk(l));$('ln').textContent=l.t;$('lc').textContent=a.length?n===a.length?'Tout est coché':n+' sur '+a.length:'Liste vide';if(l.who?.length>1)$('lc').textContent+=', partagée avec '+l.who.filter(m=>m!==db?.mail).join(', ');$('lb').style.width=(a.length?n/a.length*100:0)+'%';
  rubs(S.li).forEach(m=>{if(m)rows.push(['h'+m,`<h3 class="grp">${E(m)}</h3>`]);a.filter(i=>(i.m||'')===m).forEach(i=>rows.push([i.id,`<div class="row it${i.x?' done':''}" data-g="${E(m)}" data-i="${E(i.id)}"><button class="ck${i.x?' on':''}" data-a="buy" data-id="${E(i.id)}" tabindex="-1" aria-hidden="true"><span></span></button><button class="tx" data-a="buy" data-id="${E(i.id)}" aria-pressed="${!!i.x}"><b>${E(i.t)}</b>${i.n?`<span class="m">${E(i.n)}</span>`:''}</button><button class="ic" data-a="edit" data-id="items/${E(i.id)}" aria-label="Modifier ${E(i.t)}">${I.pen}</button>${i.x?'<span></span>':`<button class="ic dg" data-a="drag" data-id="${E(i.id)}" aria-label="Déplacer ${E(i.t)}, flèches haut et bas" title="Glisser pour déplacer">${I.drag}</button>`}</div>`]))});
  if(!a.length)rows.push(['e','<p class="empty"><b>Rien dans cette liste</b>Ajoute un élément, ou plusieurs séparés par des virgules. Tu peux aussi coller une liste entière.<br>Pour créer une rubrique, écris par exemple « Frais : lait, beurre ».</p>']);
  patch($('shop'),rows);$('cs').hidden=$('cu').hidden=!n;drawIp()}
@@ -347,9 +363,40 @@ $('iq').onpaste=e=>{const s=e.clipboardData?.getData('text')||'';if(/\n\s*\S/.te
 $('fl').onsubmit=e=>{e.preventDefault();if(!S.nl.trim())return $('nl').focus();const t=S.nl;S.nl=$('nl').value='';A.mk(t)};
 for(const[i,k]of[['q','q'],['iq','iq'],['nl','nl'],['sr','sr']])$(i).oninput=e=>{S[k]=e.target.value;if(k==='q')drawPrev();if(k==='sr')drawTasks();if(k==='iq')drawIp()};
 
+/* compte et partage */
+let C=null,hasCfg=false,am='';
+const mod=async()=>C||(C=await import('./cloud.js')),aSay=m=>{$('am').hidden=!m;$('am').textContent=m||''};
+const why=e=>({'auth/invalid-credential':'E-mail ou mot de passe incorrect.','auth/wrong-password':'E-mail ou mot de passe incorrect.','auth/user-not-found':'E-mail ou mot de passe incorrect.','auth/email-already-in-use':'Un compte existe déjà avec cet e-mail. Connecte-toi, ou change de mot de passe.','auth/invalid-email':"Cet e-mail n'est pas valide.",'auth/weak-password':'Choisis un mot de passe plus long.','auth/password-does-not-meet-requirements':'Choisis un mot de passe plus long.','auth/missing-password':'Écris ton mot de passe.','auth/too-many-requests':'Trop d’essais. Attends quelques minutes.','auth/network-request-failed':'Pas de réseau. Réessaie une fois connecté.','unavailable':'Pas de réseau. Réessaie une fois connecté.','auth/operation-not-allowed':"La connexion par e-mail n'est pas activée dans Firebase.",'auth/admin-restricted-operation':'La création de comptes est fermée.','permission-denied':"Firebase refuse l'accès : les règles ne sont pas publiées, ou pas les bonnes."})[e?.code]||'Ça a échoué ('+(e?.code||e?.message||'erreur inconnue')+').';
+function acct(m){am=m;const T={
+  out:['Connecte-toi pour retrouver tes tâches sur tous tes appareils et partager des listes. Ce qui est sur cet appareil sera ajouté à ton compte.','Se connecter',[['new','Créer un compte'],['lost','Mot de passe oublié']]],
+  new:['Ton mot de passe ne sert que pour cette app. Prends-en un que tu n’utilises pas ailleurs.','Créer mon compte',[['out','J’ai déjà un compte']]],
+  lost:['Tu recevras un lien pour choisir un nouveau mot de passe.','Envoyer le lien',[['out','Retour']]],
+  mail:['Un e-mail de confirmation est parti. Ouvre le lien qu’il contient, puis reviens ici. Pense à regarder dans les indésirables.','J’ai confirmé',[['again','Renvoyer l’e-mail'],['drop','Utiliser une autre adresse']]],
+  in:['Connecté avec '+(db?.mail||'')+'. Tes tâches restent privées. Seules les listes que tu partages sont visibles par les personnes invitées.','Fermer',[['bye','Se déconnecter']]]}[m];
+ $('at').textContent=T[0];$('ag').textContent=T[1];$('a1').hidden=m==='mail'||m==='in';$('a2').hidden=m!=='out'&&m!=='new';$('a-p').autocomplete=m==='new'?'new-password':'current-password';
+ $('ax').innerHTML=T[2].concat(m==='in'?[]:[['x','Fermer']]).map(([a,t])=>`<button type="button" class="lnk" data-a="ac" data-id="${a}">${t}</button>`).join('');aSay('');if(!$('ac').open)$('ac').showModal()}
+async function enter(u){if(!u.emailVerified){acct('mail');return}aSay('Envoi de tes tâches…');
+ const n=db&&!db.cloud?await C.transfer(u,{tasks:D.tasks,lists:D.lists,items:D.items}):{};
+ localStorage.setItem('todo-compte','1');const k='todo-v1',old=localStorage.getItem(k);if(old){localStorage.setItem(k+'-avant-compte',old);localStorage.removeItem(k)}
+ sessionStorage.setItem('todo-hello',n.tasks||n.lists?'Connecté. Ajouté à ton compte : '+[n.tasks&&pl(n.tasks,'tâche'),n.lists&&pl(n.lists,'liste')].filter(Boolean).join(', '):'Connecté');location.reload()}
+let working=false;const work=async f=>{if(working)return;working=true;$('ag').disabled=true;aSay('Un instant…');try{await mod();await f()}catch(e){console.error(e);aSay(why(e))}working=false;$('ag').disabled=false};
+$('af').onsubmit=e=>{e.preventDefault();const m=$('a-e').value.trim().toLowerCase(),p=$('a-p').value;if(am==='in')return $('ac').close();
+ if(am==='mail')return work(async()=>{if(await C.confirmed())await enter(await C.me());else aSay("Ce n'est pas encore confirmé. Ouvre le lien reçu par e-mail, puis réessaie.")});
+ if(!m)return aSay('Écris ton e-mail.');if(am==='lost')return work(async()=>{await C.forgot(m);aSay('Si un compte existe avec cet e-mail, le lien est parti.')});
+ if(am==='new'&&p.length<8)return aSay('Prends au moins 8 caractères.');work(async()=>{const u=am==='new'?await C.signUp(m,p):await C.signIn(m,p);$('a-p').value='';await enter(u)})};
+$('ac').onclose=()=>{$('a-p').value=''};
+const mates2=()=>D.lists[S.li]?.who||[];
+function drawSh(){const l=D.lists[S.li];if(!l)return $('sh').close();const g=guest(l),w=l.who||[db.mail];$('st').textContent='Partager '+l.t;$('sf2').hidden=g;
+ $('sw2').innerHTML=w.map((m,i)=>`<div class="who"><span>${E(m)}${m===db.mail?' (toi)':''}${i===0?', créateur':''}</span>${!g&&m!==db.mail?`<button data-a="kick" data-id="${E(m)}">Retirer</button>`:''}</div>`).join('');
+ $('s-h').textContent=g?'Seule la personne qui a créé la liste peut inviter. Pour partir, touche le crayon puis « Quitter la liste ».':"L'app n'envoie pas d'e-mail : donne-lui l'adresse de l'app et dis-lui de créer un compte avec cet e-mail. La liste apparaîtra toute seule."}
+$('sf2').onsubmit=e=>{e.preventDefault();const m=$('s-e').value.trim().toLowerCase(),w=D.lists[S.li]?.who||[db.mail];if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m))return $('s-h').textContent="Cet e-mail n'est pas valide.";if(w.includes(m))return $('s-h').textContent='Cette personne a déjà accès.';if(w.length>=20)return $('s-h').textContent='Une liste se partage avec 19 personnes au plus.';
+ $('s-e').value='';upd('lists',S.li,{who:[...w,m]});drawSh()};
+import('./firebase-config.js').then(m=>{hasCfg=!!m.default;$('ab').hidden=$('sb').hidden=!hasCfg}).catch(()=>{});
+
 /* fiche */
 const fld=['t','m','d','b','c','r','n','k','l'];
-function openEd(k,id,v){const o=v||D[k][id];if(!o)return;S.ed={k,id,v:o};
+const guest=l=>!!(db?.cloud&&l?.owner&&l.owner!==db.uid);
+function openEd(k,id,v){const o=v||D[k][id];if(!o)return;delete $('dl').dataset.ok;$('dl').textContent=k==='lists'&&guest(o)?'Quitter la liste':'Supprimer';S.ed={k,id,v:o};
  $('eh').textContent={tasks:'Modifier la tâche',items:"Modifier l'élément",lists:'Modifier la liste'}[k];$('et').textContent=k==='tasks'?'Tâche':k==='items'?'Élément':'Nom';
  document.querySelectorAll('#fe [data-f]').forEach(e=>e.hidden=!e.dataset.f.split(' ').includes(k));
  $('el').textContent=k==='tasks'?'Liste liée à la tâche':'Liste';$('e-l').innerHTML=(k==='tasks'?'<option value="">Aucune</option>':'')+lists().map(l=>`<option value="${E(l.id)}">${E(l.t)}</option>`).join('');
@@ -384,12 +431,17 @@ const A={
  lateAll(){const b=all('tasks').filter(x=>!x.x&&x.d&&x.d<now()).map(x=>upd('tasks',x.id,{d:now()}));undo(pl(b.length,'tâche')+" à aujourd'hui",()=>b.forEach(f=>f()))},
  purge(){const l=all('tasks').filter(x=>x.x).map(x=>[x.id,D.tasks[x.id]]);l.forEach(([i])=>save('tasks',i,null));undo(pl(l.length,'tâche supprimée'),()=>l.forEach(([i,v])=>save('tasks',i,v)))},
  edit(i){const n=i.indexOf('/');openEd(i.slice(0,n),i.slice(n+1))},close(){$('ed').close()},
- del(){const{k,id}=S.ed,o=D[k][id];$('ed').close();if(!o)return;const sub=k==='lists'?inL(id).map(i=>[i.id,D.items[i.id]]):[];if(k==='lists')S.li='';save(k,id,null);sub.forEach(([i])=>save('items',i,null));undo('Supprimé : '+o.t,()=>{save(k,id,o);sub.forEach(([i,v])=>save('items',i,v))})},
+ del(){const{k,id}=S.ed,o=D[k][id];if(k==='lists'&&guest(o)){if(!$('dl').dataset.ok){$('dl').dataset.ok=1;$('dl').textContent='Toucher encore pour quitter';return}$('ed').close();S.li='';db.leave(id);return toast('Tu as quitté '+o.t)}$('ed').close();if(!o)return;const sub=k==='lists'?inL(id).map(i=>[i.id,D.items[i.id]]):[];if(k==='lists')S.li='';sub.forEach(([i])=>save('items',i,null));save(k,id,null);undo('Supprimé : '+o.t,()=>{save(k,id,o);sub.forEach(([i,v])=>save('items',i,v))})},
  setD(i){$('e-d').value=i;$('fe').oninput()},
  buy(i){const t=D.items[i];if(t)upd('items',i,{x:t.x?0:Date.now()})},
  clearS(){const b=inL(S.li).filter(i=>i.x).map(i=>[i.id,D.items[i.id]]);b.forEach(([i])=>save('items',i,null));undo(pl(b.length,'élément supprimé'),()=>b.forEach(([i,v])=>save('items',i,v)))},
  uncheck(){const b=inL(S.li).filter(i=>i.x).map(i=>upd('items',i.id,{x:0}));undo('Tout est décoché',()=>b.forEach(f=>f()))},
- dupL(){const o=D.lists[S.li],a=inL(S.li);if(!o)return;const id=mkList(o.t+' (copie)',o.k);a.sort((x,y)=>(x.o||0)-(y.o||0)).forEach((i,n)=>save('items',nid()+n,{t:i.t,m:i.m||'',l:id,n:i.n||'',x:0,o:Date.now()+n}));A.open(id);toast('Liste dupliquée')}, copyS(){copy(D.lists[S.li].t+'\n'+rubs(S.li).map(m=>{const l=inL(S.li).filter(i=>!i.x&&(i.m||'')===m);return l.length?(m?'\n'+m+'\n':'')+l.map(i=>'- '+i.t).join('\n'):''}).filter(Boolean).join('\n'))},
+ dupL(){const o=D.lists[S.li],a=inL(S.li);if(!o)return;const id=mkList(o.t+' (copie)',o.k);a.sort((x,y)=>(x.o||0)-(y.o||0)).forEach((i,n)=>save('items',nid()+n,{t:i.t,m:i.m||'',l:id,n:i.n||'',x:0,o:Date.now()+n}));A.open(id);toast('Liste dupliquée')}, async acct(){if(db?.cloud)return acct('in');acct('out');work(async()=>{const u=await C.me();if(u&&!u.emailVerified)acct('mail');else aSay('')})},
+ ac(i){if(i==='x')return $('ac').close();if(['out','new','lost'].includes(i))return acct(i);
+  if(i==='again')work(async()=>{await C.resend();aSay('E-mail renvoyé.')});if(i==='drop')work(async()=>{await C.drop();acct('out')});
+  if(i==='bye')work(async()=>{if(!await C.leaveAccount())return aSay("Des modifications attendent encore le réseau. Reconnecte-toi à internet avant de te déconnecter.");localStorage.removeItem('todo-compte');location.reload()})},
+ share(){if(!db?.cloud){A.acct();return}drawSh();$('sh').showModal()},closeS(){$('sh').close()},kick(m){upd('lists',S.li,{who:mates2().filter(x=>x!==m)});drawSh()},
+ copyS(){copy(D.lists[S.li].t+'\n'+rubs(S.li).map(m=>{const l=inL(S.li).filter(i=>!i.x&&(i.m||'')===m);return l.length?(m?'\n'+m+'\n':'')+l.map(i=>'- '+i.t).join('\n'):''}).filter(Boolean).join('\n'))},
  async backup(){const s=JSON.stringify({app:'todo',v:1,le:now(),data:Object.fromEntries(KS.map(k=>[k,D[k]]))},null,1),n='todo-sauvegarde-'+now()+'.json',f=new File([s],n,{type:'application/json'});
   if(navigator.canShare?.({files:[f]})&&matchMedia('(pointer:coarse)').matches){try{return await navigator.share({files:[f]})}catch(e){if(e.name==='AbortError')return}}
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000);toast('Sauvegarde créée')},
@@ -407,6 +459,7 @@ $('shop').addEventListener('keydown',e=>{const h=e.target.closest('.dg');if(!h||
 const isO=x=>x&&typeof x==='object'&&!Array.isArray(x);
 $('bf').onchange=async e=>{const f=e.target.files[0];if(!f)return;let j;try{j=JSON.parse(await f.text())}catch{}
  if(j?.app!=='todo'||!isO(j.data)||!KS.every(k=>!j.data[k]||isO(j.data[k])&&Object.entries(j.data[k]).every(([id,v])=>/^[\w-]{1,80}$/.test(id)&&isO(v)&&typeof v.t==='string')))return toast("Ce fichier n'est pas une sauvegarde de cette app");
+ if(db?.cloud){const back=[];for(const k of KS)for(const[id,v]of Object.entries(j.data[k]||{})){const o=D[k][id];if(JSON.stringify(o)===JSON.stringify(v))continue;back.unshift(()=>save(k,id,o||null));save(k,id,v)}S.li=S.cat=S.day='';draw();return undo('Sauvegarde ajoutée à ton compte',()=>back.forEach(f=>f()))}
  const old=Object.fromEntries(KS.map(k=>[k,{...D[k]}])),put=d=>{try{db.replace(d)}catch{toast("La restauration n'a pas pu être enregistrée")}};put(Object.fromEntries(KS.map(k=>[k,j.data[k]||{}])));S.li=S.cat=S.day='';draw();undo('Sauvegarde restaurée',()=>put(old))};
 let sx=null;$('cal').addEventListener('touchstart',e=>{const t=e.touches[0];sx=e.touches.length===1?[t.clientX,t.clientY]:null},{passive:true});
 $('cal').addEventListener('touchend',e=>{if(!sx)return;const t=e.changedTouches[0],x=t.clientX-sx[0],y=t.clientY-sx[1];sx=null;if(Math.abs(x)>50&&Math.abs(x)>1.5*Math.abs(y))A.step(x<0?1:-1)});
